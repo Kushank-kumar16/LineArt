@@ -1,0 +1,123 @@
+LineArt Curve Stitch Studio — Function Guide
+===========================================
+
+Core data model
+---------------
+- StitchSegment: Stores one editable baseline. It can be a straight line or a cubic Bézier curve.
+- StitchSegment.__post_init__(): Ensures Bézier control points exist after a segment is created.
+- StitchSegment.ensure_controls(): Creates default control handles at one-third and two-thirds of the baseline when missing.
+- StitchSegment.midpoint(): Returns the editable center point of the baseline; Bézier curves use C(0.5).
+- StitchSegment.point_at(t): Evaluates either a straight line or cubic Bézier position at parameter t.
+- StitchSegment.tangent_at(t): Returns a normalized tangent direction for construction guides and normals.
+- StitchSegment.normal_at(t): Returns a perpendicular normal vector from the tangent.
+- StitchSegment.division_points(divisions): Returns evenly divided stitch points. Bézier curves use arc-length sampling.
+- StitchSegment._arc_length_samples(sample_count): Samples a Bézier curve and stores cumulative distances for equal-length division.
+- StitchSegment.translate(delta): Moves the entire baseline, including control handles.
+- StitchSegment.rotate(angle_delta, pivot): Rotates the entire baseline around a pivot.
+- StitchSegment.to_bezier(): Converts a straight segment into a cubic Bézier with visible curve handles.
+- StitchSegment.curve_handle_position(): Places the yellow bend handle offset from the curve midpoint.
+- StitchSegment.bend_through(target_midpoint): Converts/bends the baseline so the Bézier passes through the requested midpoint.
+- StitchSegment.path(): Builds the QPainterPath used to display the baseline guide.
+
+Interactive handles
+-------------------
+- HandleItem: The draggable canvas dot used for endpoints, midpoint transforms, Bézier controls, and the yellow bend control.
+- HandleItem._set_radius(radius): Changes handle size for hover/drag feedback.
+- HandleItem.hoverEnterEvent(event): Enlarges a handle when the cursor enters it.
+- HandleItem.hoverLeaveEvent(event): Restores handle size when the cursor leaves it.
+- HandleItem.mousePressEvent(event): Selects the segment and prepares dragging, moving, rotating, or bending.
+- HandleItem.mouseMoveEvent(event): Updates red/green endpoints, blue move/rotate, purple/orange controls, or the yellow bend handle in real time.
+- HandleItem.mouseReleaseEvent(event): Finishes the drag and opens the blue-handle move/rotate menu on click-only actions.
+- HandleItem._show_transform_menu(screen_position): Lets the blue midpoint switch between move and rotate modes.
+
+Canvas and drawing
+------------------
+- StitchCanvas: The main graphics view that owns the scene, segments, interaction state, and procedural stitch generation.
+- StitchCanvas.__init__(): Sets up the canvas, rendering options, defaults, and starter line.
+- StitchCanvas.add_background(path): Loads a reference image layer behind the line art.
+- StitchCanvas.select_segment(index): Selects a segment and refreshes handles/guides.
+- StitchCanvas.reset_to_starter_line(): Resets the document to one editable starter baseline.
+- StitchCanvas.start_new_connected_segment(): Adds a connected segment from the previous green endpoint.
+- StitchCanvas.clear_art(): Clears the design back to the starter line.
+- StitchCanvas.set_divisions(value): Globally changes the stitch subdivision count.
+- StitchCanvas.set_line_weight(value): Changes line weight for all existing segments.
+- StitchCanvas.set_line_color(color): Changes line color for all existing segments.
+- StitchCanvas.convert_selected_to_bezier(): Converts the selected baseline into a Bézier curve.
+- StitchCanvas.create_text_baselines(text): Converts typed alphabet/word outlines into separated editable baseline chains so characters/contours do not stitch into each other.
+- StitchCanvas.auto_smooth_at(index, endpoint): Aligns connected tangents for smoother curve flow.
+- StitchCanvas.request_refresh(): Queues a redraw without rebuilding during active input.
+- StitchCanvas._perform_queued_refresh(): Runs a queued redraw.
+- StitchCanvas.refresh(): Rebuilds stitches, guides, and handles.
+- StitchCanvas.refresh_geometry_only(): Redraws stitches/guides while preserving active handles during dragging.
+- StitchCanvas._remove_generated_items(keep_handles): Removes generated scene items while optionally keeping handles alive.
+- StitchCanvas.drawBackground(painter, rect): Draws the grid efficiently as a background instead of scene objects.
+- StitchCanvas._draw_stitches(): Chooses which segment pairs should receive stitch lines.
+- StitchCanvas._draw_stitch_family(previous, current, offset, opacity_scale): Draws one family of straight stitch lines between two baselines.
+- StitchCanvas._mapped_index(index, count, offset): Maps source division indexes to target indexes for forward/reverse/spiral/wave effects.
+- StitchCanvas._add_mirrored_stitch(start, end, pen): Adds stitch lines and optional radial mirror clones.
+- StitchCanvas._draw_segments_and_handles(draw_handles): Draws guide baselines, construction guides, notches, and handles.
+- StitchCanvas._draw_curve_vectors(segment): Draws tangent and normal construction vectors on Bézier curves.
+- StitchCanvas._sync_handle_positions(): Moves existing handles to match updated segment geometry during live drags.
+- StitchCanvas._draw_notches(segment, show_labels): Draws translucent division notches and endpoint labels.
+- StitchCanvas._add_handle(index, role, color, position): Creates a colored draggable handle.
+- StitchCanvas.mousePressEvent(event): Starts panning or freehand straight-line creation.
+- StitchCanvas.mouseMoveEvent(event): Updates panning, draft lines, and cursor coordinate status.
+- StitchCanvas.mouseReleaseEvent(event): Finalizes draft line creation or panning.
+- StitchCanvas.keyPressEvent(event): Tracks Space for panning mode.
+- StitchCanvas.keyReleaseEvent(event): Ends Space panning mode.
+- StitchCanvas.wheelEvent(event): Zooms the canvas around the mouse.
+- StitchCanvas._snap(point): Snaps a point to the grid when snap is enabled.
+- StitchCanvas.collect_line_art_strokes(): Collects only final stitch strokes, excluding grid, handles, guides, and background images.
+- StitchCanvas._collect_stitch_family(previous, current, offset, opacity_scale): Builds export stroke data for one stitch family.
+- StitchCanvas.line_art_bounds(strokes): Calculates export bounds from stroke geometry.
+- StitchCanvas.render_to_image(include_guides, include_background): Renders high-resolution transparent line-only exports or full-guide previews with scale and DPI metadata. Defaults to 12× / 1200 DPI.
+- StitchCanvas._render_scene_to_image(include_guides, include_background, scale): Fallback renderer for guide/background previews.
+
+Main window and UI controls
+---------------------------
+- MainWindow: Builds the app window, sidebar, toolbar, and export buttons.
+- MainWindow.__init__(): Creates the canvas, status label, layout, and toolbar.
+- MainWindow._build_layout(): Creates all sidebar controls for divisions, styling, modes, mapping, mirrors, relaxation, and export.
+- MainWindow._build_toolbar(): Creates quick grid/snap/fit toolbar actions.
+- MainWindow.pick_color(): Opens the color picker and applies the chosen line color.
+- MainWindow.set_move_mode(): Sets the blue midpoint handle to move whole baselines.
+- MainWindow.set_rotate_mode(): Sets the blue midpoint handle to rotate baselines.
+- MainWindow.make_text_baseline(): Sends the typed alphabet/word to the canvas as text-outline baselines.
+- MainWindow.export_scale(): Reads the user-selected export resolution multiplier.
+- MainWindow.export_dpi(): Reads the user-selected export DPI.
+- MainWindow.set_mapping_mode(mode): Changes stitch index mapping mode.
+- MainWindow.set_mapping_offset(value): Changes mapping offset amount.
+- MainWindow.set_construction_mode(checked): Shows/hides handles, tangents, normals, and construction guides.
+- MainWindow.set_multi_stitch(checked): Enables/disables layered stitch families.
+- MainWindow.set_curvature_coloring(checked): Enables/disables angle-based generative coloring.
+- MainWindow.set_node_graph_mode(checked): Enables/disables extra non-sequential graph connection.
+- MainWindow.set_mirror_count(value): Sets radial clone count for mirrored stitches.
+- MainWindow.set_relaxation(value): Adds sinusoidal relaxed-string displacement.
+- MainWindow.load_background(): Opens an image file as a trace/reference background.
+- MainWindow.export_png(): Exports transparent line-only PNG.
+- MainWindow.export_psd(): Exports transparent line-only PSD.
+- MainWindow.export_svg(): Exports editable vector SVG with embedded project metadata.
+- MainWindow.export_json(): Exports JSON project metadata for reopening/rebuilding designs.
+- MainWindow.toggle_grid(checked): Shows/hides the grid.
+- MainWindow.toggle_snap(checked): Enables/disables grid snapping.
+- MainWindow.fit_art(): Fits all current artwork into the viewport.
+
+Export and geometry helpers
+---------------------------
+- interpolate_points(start, end, t): Returns a linear interpolation between two points.
+- rotate_point(point, pivot, angle_delta): Rotates a point around a pivot.
+- angle_between(center, point): Returns the angle from center to point.
+- distance(a, b): Returns Euclidean distance between two points.
+- manhattan_length(point): Returns a quick absolute x+y length check.
+- point_to_data(point): Serializes a QPointF to JSON-friendly x/y values.
+- build_project_data(canvas): Builds JSON project data with segments and procedural settings.
+- build_svg(canvas): Exports visible stitch lines as SVG and embeds project metadata.
+- lock_to_45_degrees(anchor, point): Applies Shift-drag angle locking.
+- finalized_export_image(image, dpi): Converts premultiplied render output to straight-alpha RGBA and embeds DPI metadata for clean imports.
+- apply_image_dpi(image, dpi): Embeds DPI metadata into QImage exports.
+- image_dpi(image): Reads DPI metadata back from a QImage for PSD export.
+- pack_psd_resource(resource_id, name, data): Creates a Photoshop image resource block.
+- psd_resolution_resource(dpi): Creates PSD resolution metadata.
+- write_flat_psd(path, image): Writes a transparent PSD with the line art on a real alpha-backed layer and DPI metadata, without needing extra dependencies.
+- show_unhandled_exception(exception_type, exception, tb): Displays unexpected GUI errors instead of silently closing.
+- main(): Starts the QApplication and opens the main window.
